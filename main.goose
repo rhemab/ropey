@@ -76,12 +76,10 @@ recursive fn cut(rope: Rope&, i: i64, start: i64, end: i64) -> i64 {
                 total += gone;
             }
             if end > l.count {
-                total += cut(rope, l.right,
-                             max(start, l.count) - l.count, end - l.count);
+                total += cut(rope, l.right, max(start, l.count) - l.count, end - l.count);
             }
 
-            rope.items[i] = Node.Link { count: l.count - gone,
-                                        left: l.left, right: l.right };
+            rope.items[i] = Node.Link { count: l.count - gone, left: l.left, right: l.right };
 
             // a fork with an empty child is pointless: the survivor takes its place
             if is_empty(rope, l.left) {
@@ -96,6 +94,33 @@ recursive fn cut(rope: Rope&, i: i64, start: i64, end: i64) -> i64 {
             return total;
         },
     }
+}
+
+recursive fn read(rope: Rope&, i: i64, start: i64, end: i64, out: u8[>..]&) {
+    let node = rope.items[i];
+    match node {
+        Leaf l => {
+            let b = min(end, l.txt.len);
+            guard start < b;
+            out.append(l.txt[start..b]);
+        },
+        Link l => {
+            if start < l.count {
+                read(rope, l.left, start, min(end, l.count), out);
+            }
+            if end > l.count {
+                read(rope, l.right, max(start, l.count) - l.count, end - l.count, out);
+            }
+        },
+    }
+}
+
+fn slice(rope: Rope&, start: i64, end: i64) -> u8[>..] {
+    var out: u8[>..] = [];
+    if start >= 0 && start <= end {
+        read(rope, 0, start, end, out);
+    }
+    out
 }
 
 fn is_empty(rope: Rope&, i: i64) -> bool {
@@ -132,16 +157,15 @@ recursive fn next(rope: Rope&, i: i64, out: u8[>..]&) {
 }
 
 fn main() {
+    var path = "./main.goose";
+    let args = args();
+    if args.len > 1 {
+        path = args[1];
+    }
+
     let txt: u8[>..] = [];
-    assert(read_file("./main.goose", txt));
+    guard read_file(path, txt);
 
     let rope = Rope {};
     rope.init(txt);
-
-    let out = rope.to_str();
-    assert(out == txt);
-
-    print(out.len);
-    rope.remove(0, 7);
-    print(rope.to_str().len);
 }
